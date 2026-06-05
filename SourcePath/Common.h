@@ -15,9 +15,7 @@
 #include <mutex>
 #include <thread>
 #include "../MenuPath/imgui/imgui.h"
-
-#define LOG_INFO(msg) std::cout << "[INFO] " << msg << std::endl
-#define LOG_ERROR(msg) std::cerr << "[ERROR] " << msg << std::endl
+#include "../Shared/Log.h"
 
 namespace MIT {
     constexpr auto SOURCE_PATH = "c:/Users/lundk/OneDrive/Desktop/rust/SourcePath";

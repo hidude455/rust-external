@@ -15,6 +15,7 @@
 #include <mutex>
 #include <thread>
 #include "../MenuPath/imgui/imgui.h"
+#include "../Shared/Log.h"
 
 namespace MIT {
     constexpr auto SOURCE_PATH = "c:/Users/lundk/OneDrive/Desktop/rust/SourcePath";
