@@ -1,0 +1,7 @@
+# Test binaries
+tests/test_vector_math
+tests/test_core_utils
+tests/test_dependency_graph
+tests/test_entity_classification
+tests/test_bit_operations
+tests/test_config_defaults
