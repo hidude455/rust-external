@@ -20,9 +20,11 @@
 #define LOG_ERROR(msg) std::cerr << "[ERROR] " << msg << std::endl
 
 namespace MIT {
-    constexpr auto SOURCE_PATH = "c:/Users/lundk/OneDrive/Desktop/rust/SourcePath";
-    constexpr auto MENU_PATH = "c:/Users/lundk/OneDrive/Desktop/rust/MenuPath";
-    constexpr auto LOGS_PATH = "c:/Users/lundk/OneDrive/Desktop/rust/Logs";
+    // Paths are resolved relative to the executable at runtime.
+    // See GetBasePath() helper or override via environment variables.
+    constexpr auto SOURCE_PATH = "SourcePath";
+    constexpr auto MENU_PATH = "MenuPath";
+    constexpr auto LOGS_PATH = "Logs";
 
     struct Vector3 {
         float x, y, z;

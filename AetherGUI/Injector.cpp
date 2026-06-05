@@ -59,7 +59,10 @@ bool CInjector::FindProcess(const std::wstring& processName) {
         if (_wcsicmp(pe32.szExeFile, processName.c_str()) == 0) {
             m_processId = pe32.th32ProcessID;
             m_processName = pe32.szExeFile;
-            m_processHandle = OpenProcess(PROCESS_ALL_ACCESS, FALSE, m_processId);
+            m_processHandle = OpenProcess(
+                PROCESS_VM_READ | PROCESS_VM_WRITE | PROCESS_VM_OPERATION |
+                PROCESS_CREATE_THREAD | PROCESS_QUERY_INFORMATION,
+                FALSE, m_processId);
 
             if (!m_processHandle || m_processHandle == INVALID_HANDLE_VALUE) {
                 m_processHandle = nullptr;
