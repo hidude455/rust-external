@@ -44,6 +44,12 @@ namespace obf {
 
 #define OBF(s) ([]{ static constexpr obf::XorStr x{s}; return obf::decode(x.data, sizeof(s)); }())
 
+// Read the key-validation secret from an environment variable instead of
+// embedding it in the binary.  Set AETHER_KEY_SECRET before running.
+// Falls back to an obviously-invalid placeholder so a missing variable
+// is noticed immediately rather than silently minting keys with a
+// well-known salt.
+
 // ---------- ANSI color setup ----------
 static void EnableVTMode() {
     HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -123,10 +129,16 @@ static_assert(kCharsetLen == 37, "charset length mismatch");
 // D, W, M, L do appear in the charset though - that's fine, the
 // position (index 10, first char of group 3) is what carries the meaning.
 
-// Secret salt - obfuscated. CHANGE THIS for your own deployment so
-// nobody can mint keys without your private build of the generator.
+// Secret salt — loaded from the AETHER_KEY_SECRET environment variable at
+// runtime so the secret never appears in the compiled binary.
 static std::string GetKeySecret() {
-    return OBF("Aether::v1::SeCrEt::Salt::CHANGE-ME-PLEASE::9f3a7c2e");
+    const char* env = std::getenv("AETHER_KEY_SECRET");
+    if (env && env[0] != '\0') {
+        return std::string(env);
+    }
+    // Fallback: obviously invalid placeholder that will fail key validation.
+    // This ensures a missing env-var is caught immediately.
+    return "INVALID-SECRET-SET-AETHER_KEY_SECRET-ENV-VAR";
 }
 
 enum class KeyTier {

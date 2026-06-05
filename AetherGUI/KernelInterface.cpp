@@ -926,7 +926,8 @@ namespace KernelInterface {
         if (m_driverLoaded && IsOperationSupported(DriverCode::UNHOOK_FUNCTION)) {
             KernelRequest request = {};
             request.code = DriverCode::UNHOOK_FUNCTION;
-            std::strcpy(request.data, functionName);
+            strncpy(request.data, functionName, sizeof(request.data) - 1);
+            request.data[sizeof(request.data) - 1] = '\0';
             request.timestamp = GetTickCount64();
 
             KernelResponse response = {};
@@ -997,8 +998,12 @@ namespace KernelInterface {
         request.value = static_cast<uint32_t>(HardwareSpoofing::DISK_IDENTIFIERS);
         request.timestamp = GetTickCount64();
         
-        // Generate fake disk IDs
-        sprintf_s(m_spoofedHardware.diskId, "ST8000X_12345678");
+        // Generate randomized disk ID per session
+        {
+            srand(static_cast<unsigned>(GetTickCount64()));
+            sprintf_s(m_spoofedHardware.diskId, "ST%04dX_%08X",
+                      rand() % 10000, static_cast<unsigned>(rand()));
+        }
         strcpy_s(request.data, sizeof(request.data), m_spoofedHardware.diskId);
         
         KernelResponse response = {};
@@ -1017,16 +1022,18 @@ namespace KernelInterface {
     bool CKernelInterface::SpoofMotherboard() {
         if (m_driverLoaded && !IsOperationSupported(DriverCode::SPOOF_HARDWARE)) {
             LogKernelOperation("Hardware spoof not supported by driver", false);
-            // Try user-mode fallback
-            sprintf_s(m_spoofedHardware.motherboardId, "ASUS-PRIME-X570-PRO");
+            // Try user-mode fallback with randomized ID
+            sprintf_s(m_spoofedHardware.motherboardId, "MB-%08X-%04X",
+                      static_cast<unsigned>(rand()), rand() % 10000);
             LogKernelOperation("Motherboard spoof via user-mode placeholder", true);
             return true;
         }
         
         if (!m_driverLoaded) {
             LogKernelOperation("No driver loaded for hardware spoofing", false);
-            // Try user-mode fallback
-            sprintf_s(m_spoofedHardware.motherboardId, "ASUS-PRIME-X570-PRO");
+            // Try user-mode fallback with randomized ID
+            sprintf_s(m_spoofedHardware.motherboardId, "MB-%08X-%04X",
+                      static_cast<unsigned>(rand()), rand() % 10000);
             LogKernelOperation("Motherboard spoof via user-mode placeholder", true);
             return true;
         }
@@ -1036,8 +1043,9 @@ namespace KernelInterface {
         request.value = static_cast<uint32_t>(HardwareSpoofing::MOTHERBOARD);
         request.timestamp = GetTickCount64();
         
-        // Generate fake motherboard ID
-        sprintf_s(m_spoofedHardware.motherboardId, "ASUS-PRIME-X570-PRO");
+        // Generate randomized motherboard ID per session
+        sprintf_s(m_spoofedHardware.motherboardId, "MB-%08X-%04X",
+                  static_cast<unsigned>(rand()), rand() % 10000);
         strcpy_s(request.data, sizeof(request.data), m_spoofedHardware.motherboardId);
         
         KernelResponse response = {};
@@ -1068,8 +1076,9 @@ namespace KernelInterface {
         request.value = static_cast<uint32_t>(HardwareSpoofing::CPU);
         request.timestamp = GetTickCount64();
         
-        // Generate fake CPU ID
-        sprintf_s(m_spoofedHardware.cpuId, "Intel(R) Core(TM) i9-9900K CPU @ 3.60GHz");
+        // Generate randomized CPU ID per session
+        sprintf_s(m_spoofedHardware.cpuId, "CPU-%08X-%04X",
+                  static_cast<unsigned>(rand()), rand() % 10000);
         strcpy_s(request.data, sizeof(request.data), m_spoofedHardware.cpuId);
         
         KernelResponse response = {};
@@ -1103,8 +1112,10 @@ namespace KernelInterface {
         request.value = static_cast<uint32_t>(HardwareSpoofing::MAC_ADDRESS);
         request.timestamp = GetTickCount64();
         
-        // Generate fake MAC address
-        sprintf_s(m_spoofedHardware.macAddress, "00:1A:2B:3C:4D:5E");
+        // Generate randomized MAC address per session (locally-administered bit set)
+        sprintf_s(m_spoofedHardware.macAddress, "%02X:%02X:%02X:%02X:%02X:%02X",
+                  (rand() % 256) | 0x02, rand() % 256, rand() % 256,
+                  rand() % 256, rand() % 256, rand() % 256);
         strcpy_s(request.data, sizeof(request.data), m_spoofedHardware.macAddress);
         
         KernelResponse response = {};
@@ -1136,8 +1147,10 @@ namespace KernelInterface {
         request.value = static_cast<uint32_t>(HardwareSpoofing::SYSTEM_UUID);
         request.timestamp = GetTickCount64();
         
-        // Generate fake system GUID
-        sprintf_s(m_spoofedHardware.systemGuid, "12345678-1234-1234-1234-123456789ABC");
+        // Generate randomized system GUID per session
+        sprintf_s(m_spoofedHardware.systemGuid, "%08X-%04X-%04X-%04X-%08X%04X",
+                  static_cast<unsigned>(rand()), rand() % 0xFFFF, rand() % 0xFFFF,
+                  rand() % 0xFFFF, static_cast<unsigned>(rand()), rand() % 0xFFFF);
         strcpy_s(request.data, sizeof(request.data), m_spoofedHardware.systemGuid);
         
         KernelResponse response = {};
@@ -1163,7 +1176,11 @@ namespace KernelInterface {
         bool success = SendKernelRequest(request, response) && response.success;
         
         if (success) {
-            memcpy(&info, &response.data, sizeof(SystemInfo));
+            size_t safeSize = (sizeof(SystemInfo) < response.dataSize)
+                                  ? sizeof(SystemInfo) : response.dataSize;
+            if (safeSize > sizeof(response)) safeSize = sizeof(response);
+            memset(&info, 0, sizeof(SystemInfo));
+            memcpy(&info, &response, safeSize);
             m_systemInfo = info;
         }
         
@@ -1177,8 +1194,10 @@ namespace KernelInterface {
         
         KernelRequest request = {};
         request.code = DriverCode::SET_SYSTEM_INFO;
-        request.size = sizeof(SystemInfo);
-        memcpy(request.data, &info, sizeof(SystemInfo));
+        size_t copySize = sizeof(SystemInfo);
+        if (copySize > sizeof(request.data)) copySize = sizeof(request.data);
+        request.size = copySize;
+        memcpy(request.data, &info, copySize);
         request.timestamp = GetTickCount64();
         
         KernelResponse response = {};
@@ -1299,11 +1318,16 @@ namespace KernelInterface {
         char logEntry[512];
         sprintf_s(logEntry, "%s%s: %s", timestamp, operation, success ? "SUCCESS" : "FAILED");
         
-        // Write to kernel log file
-        std::ofstream logFile("kernel_operations.log", std::ios::app);
-        if (logFile.is_open()) {
-            logFile << logEntry << std::endl;
-            logFile.close();
+        // Write to kernel log file in the user's temp directory
+        char tempPath[MAX_PATH];
+        if (GetTempPathA(MAX_PATH, tempPath)) {
+            std::string logPath = std::string(tempPath) + "RustExternal\\kernel_operations.log";
+            CreateDirectoryA((std::string(tempPath) + "RustExternal").c_str(), nullptr);
+            std::ofstream logFile(logPath, std::ios::app);
+            if (logFile.is_open()) {
+                logFile << logEntry << std::endl;
+                logFile.close();
+            }
         }
     }
     
@@ -1435,7 +1459,7 @@ namespace KernelInterface {
         
         // Hide the injected module
         char dllName[MAX_PATH];
-        _splitpath(dllPath, nullptr, dllName, nullptr, nullptr);
+        _splitpath_s(dllPath, nullptr, 0, nullptr, 0, dllName, MAX_PATH, nullptr, 0);
         
         return HideModule(processId, dllName);
     }

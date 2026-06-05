@@ -31,10 +31,10 @@
 // Project namespace - keeps everything organized
 namespace GameEnhance {
     
-    // Important paths for our system
-    const char* const BASE_DIR = "c:/Users/lundk/OneDrive/Desktop/rust/SourcePath";
-    const char* const UI_DIR = "c:/Users/lundk/OneDrive/Desktop/rust/MenuPath";
-    const char* const LOG_DIR = "c:/Users/lundk/OneDrive/Desktop/rust/Logs";
+    // Paths are resolved relative to the executable at runtime.
+    const char* const BASE_DIR = "SourcePath";
+    const char* const UI_DIR = "MenuPath";
+    const char* const LOG_DIR = "Logs";
     
     // Basic 3D vector for positions and calculations
     struct Vec3 {
