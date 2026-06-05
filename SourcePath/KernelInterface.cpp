@@ -273,7 +273,8 @@ namespace KernelInterface {
             SERVICE_STATUS serviceStatus;
             if (QueryServiceStatus(hService, &serviceStatus)) {
                 if (serviceStatus.dwCurrentState != SERVICE_STOPPED) {
-                    ControlService(hService, SERVICE_CONTROL_STOP, nullptr);
+                    SERVICE_STATUS stopStatus = {};
+                    ControlService(hService, SERVICE_CONTROL_STOP, &stopStatus);
                 }
             }
             
@@ -1412,15 +1413,22 @@ namespace KernelInterface {
                 
                 LPVOID pRemoteMemory = VirtualAllocEx(hProcess, nullptr, strlen(dllPath) + 1, MEM_COMMIT, PAGE_READWRITE);
                 if (pRemoteMemory) {
-                    ::WriteProcessMemory(hProcess, pRemoteMemory, dllPath, strlen(dllPath) + 1, nullptr);
+                    if (!::WriteProcessMemory(hProcess, pRemoteMemory, dllPath, strlen(dllPath) + 1, nullptr)) {
+                        VirtualFreeEx(hProcess, pRemoteMemory, 0, MEM_RELEASE);
+                        CloseHandle(hProcess);
+                        LogKernelOperation("Failed to write DLL path to remote process", false);
+                        return false;
+                    }
                     HANDLE hThread = CreateRemoteThread(hProcess, nullptr, 0, (LPTHREAD_START_ROUTINE)pLoadLibrary, pRemoteMemory, 0, nullptr);
                     if (hThread) {
                         WaitForSingleObject(hThread, INFINITE);
                         CloseHandle(hThread);
+                        VirtualFreeEx(hProcess, pRemoteMemory, 0, MEM_RELEASE);
                         CloseHandle(hProcess);
                         LogKernelOperation("DLL injected via user-mode fallback", true);
                         return true;
                     }
+                    VirtualFreeEx(hProcess, pRemoteMemory, 0, MEM_RELEASE);
                 }
                 CloseHandle(hProcess);
             }

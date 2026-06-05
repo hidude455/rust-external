@@ -205,7 +205,10 @@ namespace MIT {
             if (!entity_name_ptr) continue;
 
             char entity_name_buf[128] = {};
-            ReadProcessMemory(processHandle, (LPCVOID)entity_name_ptr, entity_name_buf, sizeof(entity_name_buf), nullptr);
+            if (!ReadProcessMemory(processHandle, (LPCVOID)entity_name_ptr, entity_name_buf, sizeof(entity_name_buf) - 1, nullptr)) {
+                continue;
+            }
+            entity_name_buf[sizeof(entity_name_buf) - 1] = '\0';
             std::string className(entity_name_buf);
 
             EntityType type = GetEntityType(className);
@@ -237,17 +240,21 @@ namespace MIT {
 
                 uintptr_t display_name_ptr = ReadMemory<uintptr_t>(player + 0x6E0); // _displayName
                 if (display_name_ptr) {
-                    wchar_t buffer[64];
-                    ReadProcessMemory(processHandle, (LPCVOID)display_name_ptr, buffer, sizeof(buffer), nullptr);
-                    std::wstring wstr(buffer);
-                    entity.name = std::string(wstr.begin(), wstr.end());
+                    wchar_t buffer[64] = {};
+                    if (ReadProcessMemory(processHandle, (LPCVOID)display_name_ptr, buffer, sizeof(buffer) - sizeof(wchar_t), nullptr)) {
+                        buffer[(sizeof(buffer) / sizeof(wchar_t)) - 1] = L'\0';
+                        std::wstring wstr(buffer);
+                        entity.name = std::string(wstr.begin(), wstr.end());
+                    }
                 }
             } else {
                 uintptr_t object_name_ptr = ReadMemory<uintptr_t>(game_object + 0x60);
                 if (object_name_ptr) {
                     char object_name_buf[128] = {};
-                    ReadProcessMemory(processHandle, (LPCVOID)object_name_ptr, object_name_buf, sizeof(object_name_buf), nullptr);
-                    entity.name = std::string(object_name_buf);
+                    if (ReadProcessMemory(processHandle, (LPCVOID)object_name_ptr, object_name_buf, sizeof(object_name_buf) - 1, nullptr)) {
+                        object_name_buf[sizeof(object_name_buf) - 1] = '\0';
+                        entity.name = std::string(object_name_buf);
+                    }
                 }
             }
 

@@ -1,9 +1,11 @@
 #include "ConfigurationManager.h"
 #include "RustInjector.h"
+#include "Common.h"
 #include <windows.h>
 #include <shlwapi.h>
 #include <direct.h>
 #include <algorithm>
+#include <cerrno>
 
 #pragma comment(lib, "shlwapi.lib")
 
@@ -18,7 +20,10 @@ ConfigurationManager::ConfigurationManager(CRustInjector* injector) : m_injector
 ConfigurationManager::~ConfigurationManager() {}
 
 void ConfigurationManager::CreateConfigDirectoryIfNotExists() {
-    _mkdir(m_configDirectory.c_str());
+    int result = _mkdir(m_configDirectory.c_str());
+    if (result != 0 && errno != EEXIST) {
+        LOG_ERROR("Failed to create config directory: " + m_configDirectory);
+    }
 }
 
 std::string ConfigurationManager::GetProfilePath(const std::string& profileName) {
@@ -50,7 +55,11 @@ float ConfigurationManager::ReadFloat(const char* section, const char* key, floa
     char def[32];
     snprintf(def, sizeof(def), "%f", defaultValue);
     GetPrivateProfileStringA(section, key, def, buf, sizeof(buf), file);
-    return std::stof(buf);
+    try {
+        return std::stof(buf);
+    } catch (const std::exception&) {
+        return defaultValue;
+    }
 }
 
 int ConfigurationManager::ReadInt(const char* section, const char* key, int defaultValue, const char* file) {

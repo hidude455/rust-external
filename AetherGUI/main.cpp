@@ -1,5 +1,6 @@
 #include "LoaderUI.h"
 #include <windows.h>
+#include <exception>
 
 int APIENTRY WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     LoaderLog("WinMain entered");
@@ -20,12 +21,18 @@ int APIENTRY WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     try {
         LoaderLog("Launching cheat instance");
         result.cheat->Run();
+    } catch (const std::exception& e) {
+        std::string msg = std::string("Runtime error: ") + e.what();
+        MessageBoxA(nullptr, msg.c_str(), "Rust External", MB_ICONERROR | MB_OK);
+        LoaderLog(msg.c_str());
     } catch (...) {
-        MessageBoxA(nullptr, "Runtime error occurred. The cheat will shut down.", "Rust External", MB_ICONERROR | MB_OK);
-        LoaderLog("Cheat Run() threw exception");
+        MessageBoxA(nullptr, "Unknown runtime error occurred. The cheat will shut down.", "Rust External", MB_ICONERROR | MB_OK);
+        LoaderLog("Cheat Run() threw unknown exception");
     }
 
-    result.cheat->Shutdown();
+    if (result.cheat) {
+        result.cheat->Shutdown();
+    }
     LoaderLog("Cheat shutdown complete");
     return 0;
 }
