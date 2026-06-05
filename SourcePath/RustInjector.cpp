@@ -423,10 +423,16 @@ bool CRustInjector::InitializeDirectX() {
         return false;
     }
 
-    ID3D11Texture2D* pBackBuffer;
-    m_swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&pBackBuffer);
-    m_device->CreateRenderTargetView(pBackBuffer, nullptr, &m_renderTarget);
+    ID3D11Texture2D* pBackBuffer = nullptr;
+    hr = m_swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&pBackBuffer);
+    if (FAILED(hr) || !pBackBuffer) {
+        return false;
+    }
+    hr = m_device->CreateRenderTargetView(pBackBuffer, nullptr, &m_renderTarget);
     pBackBuffer->Release();
+    if (FAILED(hr)) {
+        return false;
+    }
 
     return true;
 }
@@ -491,8 +497,13 @@ bool CRustInjector::InitializeImGui() {
     
     ApplyDarkTheme();
     
-    ImGui_ImplWin32_Init(m_hwnd);
-    ImGui_ImplDX11_Init(m_device, m_context);
+    if (!ImGui_ImplWin32_Init(m_hwnd)) {
+        return false;
+    }
+    if (!ImGui_ImplDX11_Init(m_device, m_context)) {
+        ImGui_ImplWin32_Shutdown();
+        return false;
+    }
     
     return true;
 }

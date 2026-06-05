@@ -92,11 +92,19 @@ namespace MIT {
     }
 
     void Renderer::CreateRenderTarget() {
-        ID3D11Texture2D* backBuffer;
-        swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&backBuffer);
-        device->CreateRenderTargetView(backBuffer, nullptr, &renderTargetView);
-        context->OMSetRenderTargets(1, &renderTargetView, nullptr);
+        ID3D11Texture2D* backBuffer = nullptr;
+        HRESULT hr = swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&backBuffer);
+        if (FAILED(hr) || !backBuffer) {
+            LOG_ERROR("Failed to get swap chain back buffer: " + std::to_string(hr));
+            return;
+        }
+        hr = device->CreateRenderTargetView(backBuffer, nullptr, &renderTargetView);
         backBuffer->Release();
+        if (FAILED(hr)) {
+            LOG_ERROR("Failed to create render target view: " + std::to_string(hr));
+            return;
+        }
+        context->OMSetRenderTargets(1, &renderTargetView, nullptr);
     }
 
     void Renderer::CleanupRenderTarget() {

@@ -22,13 +22,17 @@ bool CInjector::EnableDebugPrivilege() {
         return false;
     }
 
-    LookupPrivilegeValue(nullptr, SE_DEBUG_NAME, &tkp.Privileges[0].Luid);
+    if (!LookupPrivilegeValue(nullptr, SE_DEBUG_NAME, &tkp.Privileges[0].Luid)) {
+        CloseHandle(hToken);
+        return false;
+    }
     tkp.PrivilegeCount = 1;
     tkp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
 
-    bool result = AdjustTokenPrivileges(hToken, FALSE, &tkp, 0, nullptr, nullptr) != FALSE;
+    BOOL adjusted = AdjustTokenPrivileges(hToken, FALSE, &tkp, 0, nullptr, nullptr);
+    DWORD lastErr = GetLastError();
     CloseHandle(hToken);
-    return result;
+    return adjusted != FALSE && lastErr == ERROR_SUCCESS;
 }
 
 bool CInjector::FindProcess(const std::wstring& processName) {
@@ -103,13 +107,17 @@ HMODULE CInjector::LoadRemoteModule(HANDLE hProcess, const std::wstring& dllPath
 
     WaitForSingleObject(hThread, INFINITE);
     
-    DWORD exitCode;
-    GetExitCodeThread(hThread, &exitCode);
+    DWORD exitCode = 0;
+    if (!GetExitCodeThread(hThread, &exitCode)) {
+        CloseHandle(hThread);
+        VirtualFreeEx(hProcess, pRemoteMem, 0, MEM_RELEASE);
+        return nullptr;
+    }
     
     CloseHandle(hThread);
     VirtualFreeEx(hProcess, pRemoteMem, 0, MEM_RELEASE);
 
-    return (HMODULE)exitCode;
+    return (HMODULE)(uintptr_t)exitCode;
 }
 
 bool CInjector::InjectDLL(const std::wstring& dllPath) {

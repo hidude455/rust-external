@@ -14,7 +14,10 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         // Initialize the cheat
         g_cheat = std::make_unique<App::CExternalCheat>();
         if (g_cheat) {
-            g_cheat->Initialize();
+            if (!g_cheat->Initialize()) {
+                g_cheat.reset();
+                return FALSE;
+            }
         }
         break;
 

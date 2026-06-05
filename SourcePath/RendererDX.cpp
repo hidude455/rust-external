@@ -303,14 +303,17 @@ namespace GameEnhance {
         QueryPerformanceCounter(&currentTime);
         
         float deltaTime = static_cast<float>(currentTime.QuadPart - m_lastFrameTime.QuadPart) / m_frequency.QuadPart;
+        if (deltaTime <= 0.0f) {
+            return;
+        }
         m_frameStats.frameTime = deltaTime;
         m_frameStats.currentFPS = 1.0f / deltaTime;
         m_frameStats.frameCount++;
         
-        m_frameStats.fpsHistory.push_back(m_frameStats.currentFPS);
-        if (m_frameStats.fpsHistory.size() > 60) {
+        if (m_frameStats.fpsHistory.size() >= 60) {
             m_frameStats.fpsHistory.erase(m_frameStats.fpsHistory.begin());
         }
+        m_frameStats.fpsHistory.push_back(m_frameStats.currentFPS);
     }
 
     void CDXRenderer::LimitFrameRate() {
